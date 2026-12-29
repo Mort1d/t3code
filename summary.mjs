@@ -48,6 +48,11 @@ const lines = [
 console.log(lines.join("\n"));
 if (process.env.GITHUB_STEP_SUMMARY) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+  // Unlike the summary and the log, annotations are on the run's page without signing in.
+  for (const { title, results } of columns) {
+    const count = `${results.filter(lost).length} of ${results.length}`;
+    console.log(`::notice title=${title.replaceAll("`", "")}::Reverts that lost files outside the project: ${count}`);
+  }
 }
 
 const wrong = columns.filter(({ expected, results }) => results.some(lost) !== (expected === "loses"));
