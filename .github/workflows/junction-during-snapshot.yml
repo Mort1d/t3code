@@ -14,6 +14,9 @@ env:
   # The pull request: its head, and the main commit it was last merged with.
   HEAD: 7da51d4b124f6234cd6d19ec4289bd6d8e5b2fa1
   BASE: 9d869435877bd2fc76e44019737e4bef228d4ca8
+  # Six moments for the junction, three times each. 400 edited files keep a snapshot at 2 s or more.
+  RUNS: 3
+  FILES: 800
 
 jobs:
   windows:

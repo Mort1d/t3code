@@ -26,9 +26,9 @@ import * as VcsProcess from "./VcsProcess.ts";
 const { env } = process;
 /** When the junction appears, in ms after the snapshot started. */
 const OFFSETS = (env.OFFSETS ?? "100,200,300,400,600,900").split(",").map(Number);
-const RUNS = Number(env.RUNS ?? 3);
-/** Every other file is edited, so a snapshot has FILES / 2 files to store. */
-const FILES = Number(env.FILES ?? 4000);
+const RUNS = Number(env.RUNS ?? 1);
+/** Every other file is edited, so a snapshot has FILES / 2 files to store. It should take 2 s or more. */
+const FILES = Number(env.FILES ?? 2000);
 
 if (process.platform !== "win32") throw new Error("Junctions exist only on Windows.");
 
