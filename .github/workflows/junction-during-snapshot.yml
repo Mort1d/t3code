@@ -1,0 +1,101 @@
+# Runs one scenario (junction-during-snapshot.ts) against pingdotgg/t3code: main, the same main
+# plus the fix, and the head of the pull request. The table is in the job summary.
+name: Junction during a snapshot
+
+on:
+  push:
+    branches: [lab/junction-during-snapshot]
+
+permissions:
+  contents: read
+
+env:
+  MAIN: 3c531e1b75e4e52dd0f1314b78d7361c10c2cc8a
+  # The pull request: its head, and the main commit it was last merged with.
+  HEAD: 7da51d4b124f6234cd6d19ec4289bd6d8e5b2fa1
+  BASE: 9d869435877bd2fc76e44019737e4bef228d4ca8
+
+jobs:
+  windows:
+    name: main and the fix
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Get the scenario from this branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          path: lab
+          persist-credentials: false
+
+      - name: Get main
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: pingdotgg/t3code
+          ref: ${{ env.MAIN }}
+          path: main
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Get the pull request
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: pingdotgg/t3code
+          ref: ${{ env.HEAD }}
+          path: pr
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 26.15.1
+
+      - name: Install the server's dependencies
+        run: |
+          npm install --global --no-fund --no-audit pnpm@12.26.0
+          install() { (cd $1 && pnpm install --frozen-lockfile --ignore-scripts --reporter=append-only --filter 't3...' > ../install-$1.log 2>&1) || { tail -40 install-$1.log; exit 1; }; }
+          install main & main=$!
+          install pr & pr=$!
+          wait $main && wait $pr
+          for name in main pr; do
+            cp lab/junction-during-snapshot.ts $name/apps/server/src/vcs/
+            git -C $name log -1 --format="$name: %H %s"
+          done
+          git --version; node --version
+
+      - name: Scenario on main
+        working-directory: main
+        env:
+          RESULTS: ../main.json
+        run: node apps/server/src/vcs/junction-during-snapshot.ts
+
+      - name: Scenario on the pull request's head
+        working-directory: pr
+        env:
+          RESULTS: ../pr.json
+        run: node apps/server/src/vcs/junction-during-snapshot.ts
+
+      - name: Scenario on the same main plus the fix
+        working-directory: main
+        env:
+          RESULTS: ../main-fixed.json
+        run: |
+          curl -fsSL --retry 5 https://github.com/pingdotgg/t3code/compare/$BASE...$HEAD.diff | git apply
+          git diff -- apps/server/src/vcs/GitVcsDriver.ts
+          node apps/server/src/vcs/junction-during-snapshot.ts
+
+      - name: Compare
+        run: |
+          node lab/summary.mjs \
+            "main \`${MAIN:0:10}\`=main.json=loses" \
+            "The same main plus the fix=main-fixed.json=keeps" \
+            "Pull request \`${HEAD:0:10}\`=pr.json=keeps"
